@@ -23,7 +23,8 @@ def generar_calls_desde_excel(archivo_excel, hoja=0, usuario='admin'):
         return
     
     # Verificar que las columnas necesarias existan
-    columnas_requeridas = ['rfc', 'nombrecampaña', 'estado', 'fechaestatus']
+    columnas_requeridas = ['rfc', 'nombre', 'nombre de la campaña', 'estatus', 
+                          'delegacion', 'region', 'sector', 'plazas', 'año']
     columnas_df = [col.lower().strip() for col in df.columns]
     
     for col in columnas_requeridas:
@@ -38,16 +39,22 @@ def generar_calls_desde_excel(archivo_excel, hoja=0, usuario='admin'):
     # Procesar cada fila
     calls_generados = []
     errores = []
-    
+    contador = 1;
+
     for idx, row in df.iterrows():
         try:
             # Obtener valores (manejar NaN)
             rfc = str(row['rfc']).strip() if pd.notna(row['rfc']) else ''
-            nombre_campania = str(row['nombrecampaña']).strip() if pd.notna(row['nombrecampaña']) else ''
-            estado = str(row['estado']).strip() if pd.notna(row['estado']) else ''
-            fechaestatus = row['fechaestatus']
+            nombre = str(row['nombre']).strip() if pd.notna(row['nombre']) else ''
+            nombre_campania = str(row['nombre de la campaña']).strip() if pd.notna(row['nombre de la campaña']) else ''
+            estatus = str(row['estatus']).strip() if pd.notna(row['estatus']) else ''
+            delegacion = str(row['delegacion']).strip() if pd.notna(row['delegacion']) else ''
+            region = str(row['region']).strip() if pd.notna(row['region']) else ''
+            sector = str(row['sector']).strip() if pd.notna(row['sector']) else ''
+            plazas = str(row['plazas']).strip() if pd.notna(row['plazas']) else ''
+            año = str(row['año']).strip() if pd.notna(row['año']) else ''
             
-            # Validar datos básicos
+            # Validar datos básicos (campos obligatorios)
             if not rfc or rfc.lower() == 'nan':
                 errores.append(f"Fila {idx + 2}: RFC vacío")
                 continue
@@ -55,38 +62,48 @@ def generar_calls_desde_excel(archivo_excel, hoja=0, usuario='admin'):
             if not nombre_campania or nombre_campania.lower() == 'nan':
                 errores.append(f"Fila {idx + 2}: Nombre de campaña vacío")
                 continue
-                
-            if not estado or estado.lower() == 'nan':
-                errores.append(f"Fila {idx + 2}: Estado vacío")
+            
+            if not estatus or estatus.lower() == 'nan':
+                errores.append(f"Fila {idx + 2}: Estatus vacío")
                 continue
             
-            # Formatear la fecha
-            if pd.isna(fechaestatus):
-                # Si no hay fecha, usar CURRENT_TIMESTAMP
-                fecha_formateada = "CURRENT_TIMESTAMP"
-            else:
-                # Convertir a datetime si es necesario
-                if isinstance(fechaestatus, (pd.Timestamp, datetime)):
-                    fecha_formateada = f"'{fechaestatus.strftime('%Y-%m-%d %H:%M:%S')}'::TIMESTAMP"
-                elif isinstance(fechaestatus, str):
-                    # Intentar parsear la fecha
-                    try:
-                        fecha_parsed = pd.to_datetime(fechaestatus)
-                        fecha_formateada = f"'{fecha_parsed.strftime('%Y-%m-%d %H:%M:%S')}'::TIMESTAMP"
-                    except:
-                        fecha_formateada = f"'{fechaestatus}'::TIMESTAMP"
-                else:
-                    fecha_formateada = f"'{fechaestatus}'::TIMESTAMP"
+            if not delegacion or delegacion.lower() == 'nan':
+                errores.append(f"Fila {idx + 2}: Delegación vacía")
+                continue
             
-            # Crear el CALL statement
+            if not region or region.lower() == 'nan':
+                errores.append(f"Fila {idx + 2}: Región vacía")
+                continue
+            
+            # Campos opcionales con valor por defecto
+            if not nombre or nombre.lower() == 'nan':
+                nombre = 'NO ESPECIFICADO'
+            
+            if not sector or sector.lower() == 'nan':
+                sector = 'NO ESPECIFICADO'
+            
+            if not plazas or plazas.lower() == 'nan':
+                plazas = '0'
+            
+            if not año or año.lower() == 'nan':
+                año = str(datetime.now().year)
+            
+            # Crear el CALL statement con los nuevos parámetros
             call = f"""CALL catalogos.InsertarPersonalCampania(
-    '{rfc}',    -- RFC
-    '{nombre_campania}',       -- Nombre de campaña
-    '{estado}',       -- Estatus
-    {fecha_formateada},  -- Fecha específica
-    '{usuario}'             -- Usuario que da de alta
-);"""
+                    '{rfc}',           -- RFC
+                    '{nombre}',        -- Nombre del personal
+                    '{nombre_campania}', -- Nombre de campaña
+                    '{estatus}',       -- Estatus
+                    '{delegacion}',    -- Delegación
+                    '{region}',        -- Región
+                    '{sector}',        -- Sector
+                    '{plazas}',          -- Plazas
+                    '{año}-01-01',             -- Año
+                    '{usuario}',        -- Usuario que da de alta
+                    '{contador}'
+                );"""
             
+            contador = contador + 1
             calls_generados.append(call)
             
         except Exception as e:
